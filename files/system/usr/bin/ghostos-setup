@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Ghost OS first-run setup. Run once after installing:  ghostos-setup
+set -uo pipefail
+
+bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+ok()   { printf '  \033[32m✔\033[0m %s\n' "$*"; }
+warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+ask()  { read -r -p "  $1 [y/N] " a; [[ "${a,,}" == y* ]]; }
+
+APPS="$HOME/Applications"
+GAMES="$HOME/Games"
+
+bold "Ghost OS setup"
+
+# 1. Graphics cards ----------------------------------------------------------
+bold "1/6  Checking graphics cards"
+if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
+  nvidia-smi -L | sed 's/^/  /'
+  nvidia-smi -L | grep -q "3060" && ok "RTX 3060 found (runs the games + encodes the TV stream)" || warn "RTX 3060 not found"
+  nvidia-smi -L | grep -q "1080" && ok "GTX 1080 found (optional frame generation)" || warn "GTX 1080 not found"
+else
+  warn "NVIDIA driver not responding. Check you're on the bazzite-nvidia based image: rpm-ostree status"
+fi
+
+# 2. Folders -----------------------------------------------------------------
+bold "2/6  Creating game folders"
+mkdir -p "$APPS" "$GAMES"/Switch/{games,keys,firmware} "$GAMES"/Windows
+ok "$GAMES/Switch/{games,keys,firmware}  - your own dumped Switch games, keys and firmware"
+ok "$GAMES/Windows                       - install folder for .exe games"
+ok "$APPS                                - put the Eden AppImage here"
+echo "  Retro ROMs: open RetroDECK once; its first-run wizard creates its own roms folder."
+
+# 3. Eden (Switch) -----------------------------------------------------------
+bold "3/6  Switch emulator (Eden)"
+EDEN=$(ls -t "$APPS"/[Ee]den*.AppImage 2>/dev/null | head -n1 || true)
+if [[ -n "$EDEN" ]]; then
+  chmod +x "$EDEN"
+  mkdir -p "$HOME/.local/share/applications"
+  cat > "$HOME/.local/share/applications/eden.desktop" <<DESK
+[Desktop Entry]
+Name=Eden (Switch)
+Exec="$EDEN"
+Type=Application
+Categories=Game;Emulator;
+DESK
+  ok "Eden ready: $EDEN"
+  if command -v steamos-add-to-steam >/dev/null && ask "Add Eden to Steam (so it shows on the TV)?"; then
+    steamos-add-to-steam "$EDEN" && ok "Added to Steam"
+  else
+    echo "  To add it yourself: Steam > Games > Add a Non-Steam Game > pick the Eden AppImage."
+  fi
+  echo "  In Eden: Settings > Graphics > Device = RTX 3060. Point its game folder at $GAMES/Switch/games."
+else
+  warn "No Eden AppImage in $APPS yet."
+  echo "  Download the Linux AppImage from Eden's official site only, drop it in $APPS, then re-run ghostos-setup."
+fi
+
+# 4. Windows games -----------------------------------------------------------
+bold "4/6  Windows (.exe) games"
+echo "  Steam games: just install them - Proton runs them automatically."
+echo "  Epic / GOG:  open Heroic.   Any other .exe or installer: open Lutris > + > Add locally installed game."
+echo "  Then add Heroic/Lutris games to Steam so everything is in one place on the TV."
+
+# 5. TV streaming (Sunshine) -------------------------------------------------
+bold "5/6  Streaming to the TV"
+if flatpak info dev.lizardbyte.app.Sunshine >/dev/null 2>&1 || command -v sunshine >/dev/null; then
+  ok "Sunshine is installed. Open https://localhost:47990 to set a password and pair the TV."
+else
+  echo "  Install Sunshine from Bazzite Portal (the official way on Bazzite), then open https://localhost:47990."
+fi
+echo "  On the TV: install the Moonlight app, pick this PC, enter the PIN in Sunshine's web page,"
+echo "  then launch 'Steam Big Picture' - all your games, retro and Switch included, are in there."
+
+# 6. Console mode ------------------------------------------------------------
+bold "6/6  Console mode"
+if ask "Start Steam Big Picture automatically when the PC logs in?"; then
+  mkdir -p "$HOME/.config/autostart"
+  cat > "$HOME/.config/autostart/ghostos-bigpicture.desktop" <<DESK
+[Desktop Entry]
+Name=Steam Big Picture
+Exec=steam -bigpicture
+Type=Application
+X-GNOME-Autostart-enabled=true
+DESK
+  ok "Steam will open in Big Picture at login."
+  echo "  Also turn on auto-login: System Settings > Users > Automatic login."
+fi
+
+bold "Optional: 1080 frame generation"
+echo "  Buy Lossless Scaling on Steam, install lsfg-vk, and set it to use the GTX 1080."
+echo "  Get the base game running well first; frame gen needs about 40 fps to start with."
+
+bold "Done. Enjoy Ghost OS."

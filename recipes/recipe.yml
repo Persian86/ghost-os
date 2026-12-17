@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+name: ghost-os
+description: Console-style gaming OS for an RTX 3060 + GTX 1080 PC - retro, Switch and Windows games, streamed to the TV.
+
+# bazzite-nvidia = NVIDIA 580 driver branch, the one that supports BOTH cards.
+# Do NOT switch to bazzite-nvidia-open: it only supports GTX 16 / RTX cards and the 1080 would stop working.
+base-image: ghcr.io/ublue-os/bazzite-nvidia
+image-version: stable
+
+modules:
+  # Ghost OS's own files (the ghostos-setup command)
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  - type: script
+    snippets:
+      - "chmod +x /usr/bin/ghostos-setup"
+
+  # Apps installed system-wide on first boot
+  - type: default-flatpaks
+    configurations:
+      - notify: true
+        scope: system
+        install:
+          - net.retrodeck.retrodeck        # Retro: ES-DE menu + RetroArch, Dolphin, PCSX2, PPSSPP, RPCS3 and more
+          - com.heroicgameslauncher.hgl    # Windows games: Epic, GOG, Amazon
+          - net.lutris.Lutris              # Windows games: any loose .exe / installer
+          - com.github.tchx84.Flatseal     # Permissions (e.g. let RetroDECK see a second drive)
+
+  # Image signing is off for the first version (no key needed). Add `- type: signing` + cosign.pub later to turn it on.
