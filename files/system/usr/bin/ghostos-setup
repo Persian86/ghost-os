@@ -17,7 +17,8 @@ bold "1/6  Checking graphics cards"
 if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
   nvidia-smi -L | sed 's/^/  /'
   nvidia-smi -L | grep -q "3060" && ok "RTX 3060 found (runs the games + encodes the TV stream)" || warn "RTX 3060 not found"
-  nvidia-smi -L | grep -q "1080" && ok "GTX 1080 found (optional frame generation)" || warn "GTX 1080 not found"
+  SECOND=$(nvidia-smi -L | grep -v "3060" | grep -oE "GeForce [A-Z]+ [0-9]+( Ti| SUPER)?" | head -n1)
+  [[ -n "$SECOND" ]] && ok "$SECOND found (optional frame generation)" || warn "No second graphics card found"
 else
   warn "NVIDIA driver not responding. Check you're on the bazzite-nvidia based image: rpm-ostree status"
 fi
@@ -86,8 +87,8 @@ DESK
   echo "  Also turn on auto-login: System Settings > Users > Automatic login."
 fi
 
-bold "Optional: 1080 frame generation"
-echo "  Buy Lossless Scaling on Steam, install lsfg-vk, and set it to use the GTX 1080."
+bold "Optional: second-GPU frame generation"
+echo "  Buy Lossless Scaling on Steam, install lsfg-vk, and set it to use your second (GTX) card."
 echo "  Get the base game running well first; frame gen needs about 40 fps to start with."
 
 bold "Done. Enjoy Ghost OS."
